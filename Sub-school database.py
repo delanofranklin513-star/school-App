@@ -9,7 +9,7 @@ import datetime
 PASSWORDS = {
     "chemistry": "chem123",
     "biology": "bio123", 
-    "physics": "phy123"
+    "physics": "physics"
 }
 
 #2. Template of five student names that will show on the screen
