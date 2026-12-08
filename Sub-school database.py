@@ -1,171 +1,439 @@
 import tkinter as tk
-from tkinter import messagebox
-import datetime
-#=================================================
-#   CONFIGURE DEFAULT DATA
-#=================================================
+from tkinter import ttk, messagebox
+import sqlite3
 
-#1. default passward for each subject
-PASSWORDS = {
-    "chemistry": "chem123",
-    "biology": "bio123", 
-    "physics": "physics"
-}
 
-#2. Template of five student names that will show on the screen
-DEFAULT_STUDENTS = ["Ngono Marie", "Eto'o Samuel", "Biya Jean", "Abena Grace", "Mballa Paul"]
+# =====================================
+# 1. DATABASE CONNECTION
+# =====================================
+connection = sqlite3.connect("students.db") #create a storage db in the hard drive
+cursor = connection.cursor()
 
-#================================================
-#    MAIN APP CLASS
-#================================================
 
-class ReportApp:
-    def __init__(self, root):
-        self.root = root #the root is the main window of the app
-        self.root.title("School Report Card System - PC Version")
-        self.root.geometry("2000x1000")
-        self.root.configure(bg="#f0f4f8")
-        self.current_subject = None
+# Create students table
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS students (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    age INTEGER NOT NULL,
+    gender TEXT NOT NULL,
+    course TEXT NOT NULL,
+    phone TEXT
+)
+""")
 
-        #start with subject selection screen
-        self.show_subject_screen()
+connection.commit()
 
-     #clear everything from windows to show new screen
-    def clear(self):
-        for w in self.root.winfo_children():
-            w.destroy()
-#===============================================
-#   SCREEN 1: CHOOSE SUBJECT
-#===============================================
 
-    def show_subject_screen(self):
-        self.clear()
-        tk.Label(self.root, text="SCHOOL REPORT CARD SYSTEM", font=("Arial", 18, "bold"), bg="#f0f4f8", fg="#0a3d62").pack(pady=20)
-        tk.Label(self.root, text="Choose Subject:", font=("Arial", 12), bg="#f0f4f8").pack()
+# =====================================
+# 2. MAIN WINDOW
+# =====================================
 
-        for subj in ["chemistry", "biology", "physics"]:
-            btn = tk.Button(self.root, text=subj.upper(), font=("Arial", 13, "bold"), width=20, pady=10,
-                            bg="#0a3d62", fg="white",
-                            command=lambda s=subj: self.show_password_screen(s))
-            btn.pack(pady=8)
+root = tk.Tk()
 
-        tk.Label(self.root, text="Passwords: chem123 | bio123 | phy123", bg="#f0f4f8", fg="gray").pack(pady=20)
-#=============================================
-#    SCREEN 2: ENTER PASSWARD
-#=============================================
-    def show_password_screen(self, subject):
-        self.clear()
-        self.current_subject = subject
-        tk.Label(self.root, text=f"Subject: {subject.upper()}", font=("Arial", 16, "bold"), bg="#f0f4f8").pack(pady=20)
-        tk.Label(self.root, text=f"Enter Password for {subject}", bg="#f0f4f8").pack()
+root.title("Student Management System")
+root.geometry("900x600")
+root.configure(bg="#e8eef5")
 
-        pwd_entry = tk.Entry(self.root, show="*", font=("Arial", 12), width=25, justify="center")
-        pwd_entry.pack(pady=10)
 
-        msg = tk.Label(self.root, text=f"Hint: {PASSWORDS[subject]}", bg="#f0f4f8", fg="green")
-        msg.pack()
+# =====================================
+# 3. FUNCTIONS
+# =====================================
 
-        def check():
-            if pwd_entry.get() == PASSWORDS[subject]:
-                self.show_marks_screen()
-            else:
-                msg.config(text="WRONG PASSWORD! Try again", fg="red")
+# Add student
+def add_student():
 
-        tk.Button(self.root, text="OPEN TEMPLATE", bg="#00b894", fg="white", font=("Arial", 11, "bold"),
-                  command=check, width=20).pack(pady=15)
-        tk.Button(self.root, text="BACK", command=self.show_subject_screen).pack()
-#=============================================
-#    SCREEN 3: ENTER MARKS
-#=============================================
-    def show_marks_screen(self):
-        self.clear()
-        tk.Label(self.root, text=f"{self.current_subject.upper()} - Enter Marks (1-20)", font=("Arial", 14, "bold"), bg="#f0f4f8").pack(pady=10)
-        tk.Label(self.root, text="0 and negative marks are NOT allowed", bg="#f0f4f8", fg="red").pack()
+    name = name_entry.get()
+    age = age_entry.get()
+    gender = gender_combo.get()
+    course = course_entry.get()
+    phone = phone_entry.get()
 
-        form = tk.Frame(self.root, bg="#f0f4f8")
-        form.pack(pady=10)
+    if not name or not age or not gender or not course:
+        messagebox.showerror("Error", "Please fill in all required fields")
+        return
 
-        self.entries = []
-        tk.Label(form, text="Student Name", font=("Arial", 10, "bold"), bg="#f0f4f8").grid(row=0, column=0, padx=20)
-        tk.Label(form, text="Mark /20", font=("Arial", 10, "bold"), bg="#f0f4f8").grid(row=0, column=1)
+    try:
+        age = int(age)
 
-        for i, name in enumerate(DEFAULT_STUDENTS):
-            name_e = tk.Entry(form, font=("Arial", 11), width=25)
-            name_e.insert(0, name)
-            name_e.grid(row=i+1, column=0, pady=5, padx=10)
-            
-            mark_e = tk.Entry(form, font=("Arial", 11), width=10, justify="center")
-            mark_e.grid(row=i+1, column=1, pady=5)
-            self.entries.append((name_e, mark_e))
+        cursor.execute("""
+        INSERT INTO students (name, age, gender, course, phone)
+        VALUES (?, ?, ?, ?, ?)
+        """, (name, age, gender, course, phone))
 
-        status = tk.Label(self.root, text="", bg="#f0f4f8", fg="red")
-        status.pack()
+        connection.commit()
 
-        def create_cards():
-            students_data = []
-            for name_e, mark_e in self.entries:
-                name = name_e.get().strip()
-                if not name:
-                    status.config(text="Name cannot be empty")
-                    return
-                try:
-                    mark = float(mark_e.get())
-                except:
-                    status.config(text=f"Enter valid number for {name}")
-                    return
-                # YOUR RULE: reject 0 and negative
-                if mark <= 0:
-                    status.config(text=f"ERROR: Mark for {name} cannot be 0 or negative!")
-                    return
-                if mark > 20:
-                    status.config(text=f"ERROR: Mark cannot be > 20 for {name}")
-                    return
-                students_data.append((name, mark))
-            
-            self.show_report_screen(students_data)
+        messagebox.showinfo("Success", "Student added successfully!")
 
-        tk.Button(self.root, text="CREATE REPORT CARDS", bg="#0984e3", fg="white", font=("Arial", 12, "bold"),
-                  width=25, pady=8, command=create_cards).pack(pady=15)
-        tk.Button(self.root, text="BACK", command=lambda: self.show_password_screen(self.current_subject)).pack()
-#============================================
-#   SCREEN 4: SHOW FINAL REPORT CARD
-#===========================================
-    def show_report_screen(self, data):
-        self.clear()
-        tk.Label(self.root, text=f"REPORT CARDS - {self.current_subject.upper()}", font=("Arial", 14, "bold"), bg="#f0f4f8").pack(pady=10)
-        
-        text_box = tk.Text(self.root, height=20, width=70, font=("Consolas", 10))
-        text_box.pack(pady=10, padx=20)
+        clear_fields()
+        display_students()
 
-        report_text = ""
-        for name, mark in data:
-            if mark >= 16: grade = "A - Excellent"
-            elif mark >= 14: grade = "B - Very Good"
-            elif mark >= 12: grade = "C - Good"
-            elif mark >= 10: grade = "D - Pass"
-            else: grade = "F - Fail"
+    except ValueError:
+        messagebox.showerror("Error", "Age must be a number")
 
-            report_text += f"----------------------------------------\n"
-            report_text += f"Student: {name}\n"
-            report_text += f"Subject: {self.current_subject.upper()}\n"
-            report_text += f"Mark: {mark}/20 | Grade: {grade}\n"
-            report_text += f"Date: {datetime.datetime.now().strftime('%d/%m/%Y')}\n"
-            report_text += f"----------------------------------------\n\n"
 
-        text_box.insert("1.0", report_text)
+# Display students
+def display_students():
 
-        def save_txt():
-            filename = f"Report_{self.current_subject}.txt"
-            with open(filename, "w") as f:
-                f.write(report_text)
-            messagebox.showinfo("Saved", f"Saved as {filename} in same folder!")
+    for item in student_table.get_children():
+        student_table.delete(item)
 
-        btn_frame = tk.Frame(self.root, bg="#f0f4f8")
-        btn_frame.pack(pady=10)
-        tk.Button(btn_frame, text="SAVE AS TXT FILE", bg="#00b894", fg="white", font=("Arial", 10, "bold"), command=save_txt).pack(side="left", padx=10)
-        tk.Button(btn_frame, text="NEW ENTRY", bg="#d63031", fg="white", command=self.show_subject_screen).pack(side="left", padx=10)
+    cursor.execute("SELECT * FROM students")
 
-if __name__ == "__main__":
-    root = tk.Tk()
-    app = ReportApp(root)
-    root.mainloop()
+    records = cursor.fetchall()
+
+    for record in records:
+        student_table.insert("", tk.END, values=record)
+
+
+# Clear input fields
+def clear_fields():
+
+    name_entry.delete(0, tk.END)
+    age_entry.delete(0, tk.END)
+    gender_combo.set("")
+    course_entry.delete(0, tk.END)
+    phone_entry.delete(0, tk.END)
+
+
+# Search student
+def search_student():
+
+    search = search_entry.get()
+
+    for item in student_table.get_children():
+        student_table.delete(item)
+
+    cursor.execute("""
+    SELECT * FROM students
+    WHERE name LIKE ? OR course LIKE ?
+    """, ('%' + search + '%', '%' + search + '%'))
+
+    records = cursor.fetchall()
+
+    for record in records:
+        student_table.insert("", tk.END, values=record)
+
+
+# Select student
+def select_student(event):
+
+    selected = student_table.focus()
+
+    if selected:
+
+        data = student_table.item(selected, "values")
+
+        clear_fields()
+
+        name_entry.insert(0, data[1])
+        age_entry.insert(0, data[2])
+        gender_combo.set(data[3])
+        course_entry.insert(0, data[4])
+        phone_entry.insert(0, data[5])
+
+
+# Update student
+def update_student():
+
+    selected = student_table.focus()
+
+    if not selected:
+        messagebox.showerror("Error", "Select a student first")
+        return
+
+    data = student_table.item(selected, "values")
+
+    student_id = data[0]
+
+    name = name_entry.get()
+    age = age_entry.get()
+    gender = gender_combo.get()
+    course = course_entry.get()
+    phone = phone_entry.get()
+
+    if not name or not age or not gender or not course:
+        messagebox.showerror("Error", "Complete all required fields")
+        return
+
+    try:
+        age = int(age)
+
+        cursor.execute("""
+        UPDATE students
+        SET name=?, age=?, gender=?, course=?, phone=?
+        WHERE id=?
+        """, (name, age, gender, course, phone, student_id))
+
+        connection.commit()
+
+        messagebox.showinfo("Success", "Student updated successfully")
+
+        clear_fields()
+        display_students()
+
+    except ValueError:
+        messagebox.showerror("Error", "Age must be a number")
+
+
+# Delete student
+def delete_student():
+
+    selected = student_table.focus()
+
+    if not selected:
+        messagebox.showerror("Error", "Select a student first")
+        return
+
+    data = student_table.item(selected, "values")
+
+    student_id = data[0]
+
+    confirm = messagebox.askyesno(
+        "Confirm",
+        "Are you sure you want to delete this student?"
+    )
+
+    if confirm:
+
+        cursor.execute(
+            "DELETE FROM students WHERE id=?",
+            (student_id,)
+        )
+
+        connection.commit()
+
+        messagebox.showinfo("Success", "Student deleted successfully")
+
+        clear_fields()
+        display_students()
+
+
+# =====================================
+# 4. APPLICATION TITLE
+# =====================================
+
+title = tk.Label(
+    root,
+    text="STUDENT MANAGEMENT SYSTEM",
+    font=("Arial", 22, "bold"),
+    bg="#e8eef5",
+    fg="#163a63"
+)
+
+title.pack(pady=15)
+
+
+# =====================================
+# 5. INPUT FRAME
+# =====================================
+
+input_frame = tk.LabelFrame(
+    root,
+    text="Student Information",
+    font=("Arial", 12, "bold"),
+    padx=15,
+    pady=15,
+    bg="#e8eef5"
+)
+
+input_frame.pack(fill="x", padx=20)
+
+
+# Student Name
+tk.Label(input_frame, text="Full Name:", bg="#e8eef5").grid(
+    row=0, column=0, padx=10, pady=8, sticky="w"
+)
+
+name_entry = tk.Entry(input_frame, width=30)
+name_entry.grid(row=0, column=1, padx=10)
+
+
+# Age
+tk.Label(input_frame, text="Age:", bg="#e8eef5").grid(
+    row=0, column=2, padx=10, pady=8, sticky="w"
+)
+
+age_entry = tk.Entry(input_frame, width=25)
+age_entry.grid(row=0, column=3, padx=10)
+
+
+# Gender
+tk.Label(input_frame, text="Gender:", bg="#e8eef5").grid(
+    row=1, column=0, padx=10, pady=8, sticky="w"
+)
+
+gender_combo = ttk.Combobox(
+    input_frame,
+    values=["Male", "Female"],
+    state="readonly",
+    width=27
+)
+
+gender_combo.grid(row=1, column=1, padx=10)
+
+
+# Course
+tk.Label(input_frame, text="Course:", bg="#e8eef5").grid(
+    row=1, column=2, padx=10, pady=8, sticky="w"
+)
+
+course_entry = tk.Entry(input_frame, width=25)
+course_entry.grid(row=1, column=3, padx=10)
+
+
+# Phone
+tk.Label(input_frame, text="Phone:", bg="#e8eef5").grid(
+    row=2, column=0, padx=10, pady=8, sticky="w"
+)
+
+phone_entry = tk.Entry(input_frame, width=30)
+phone_entry.grid(row=2, column=1, padx=10)
+
+
+# =====================================
+# 6. BUTTON FRAME
+# =====================================
+
+button_frame = tk.Frame(root, bg="#e8eef5")
+button_frame.pack(pady=15)
+
+
+tk.Button(
+    button_frame,
+    text="Add Student",
+    width=15,
+    bg="#16803c",
+    fg="white",
+    command=add_student
+).grid(row=0, column=0, padx=5)
+
+
+tk.Button(
+    button_frame,
+    text="Update Student",
+    width=15,
+    bg="#1769aa",
+    fg="white",
+    command=update_student
+).grid(row=0, column=1, padx=5)
+
+
+tk.Button(
+    button_frame,
+    text="Delete Student",
+    width=15,
+    bg="#c62828",
+    fg="white",
+    command=delete_student
+).grid(row=0, column=2, padx=5)
+
+
+tk.Button(
+    button_frame,
+    text="Clear Fields",
+    width=15,
+    command=clear_fields
+).grid(row=0, column=3, padx=5)
+
+
+# =====================================
+# 7. SEARCH FRAME
+# =====================================
+
+search_frame = tk.Frame(root, bg="#e8eef5")
+search_frame.pack(pady=10)
+
+
+tk.Label(
+    search_frame,
+    text="Search Student:",
+    bg="#e8eef5",
+    font=("Arial", 11)
+).pack(side="left", padx=5)
+
+
+search_entry = tk.Entry(search_frame, width=35)
+search_entry.pack(side="left", padx=5)
+
+
+tk.Button(
+    search_frame,
+    text="Search",
+    command=search_student
+).pack(side="left", padx=5)
+
+
+tk.Button(
+    search_frame,
+    text="Show All",
+    command=display_students
+).pack(side="left", padx=5)
+
+
+# =====================================
+# 8. STUDENT TABLE
+# =====================================
+
+table_frame = tk.Frame(root)
+table_frame.pack(fill="both", expand=True, padx=20, pady=10)
+
+
+columns = (
+    "ID",
+    "Name",
+    "Age",
+    "Gender",
+    "Course",
+    "Phone"
+)
+
+
+student_table = ttk.Treeview(
+    table_frame,
+    columns=columns,
+    show="headings"
+)
+
+
+for column in columns:
+
+    student_table.heading(column, text=column)
+
+    student_table.column(
+        column,
+        width=120,
+        anchor="center"
+    )
+
+
+student_table.pack(fill="both", expand=True)
+
+
+# Select a student by clicking a row
+student_table.bind(
+    "<ButtonRelease-1>",
+    select_student
+)
+
+
+# =====================================
+# 9. LOAD EXISTING RECORDS
+# =====================================
+
+display_students()
+
+
+# =====================================
+# 10. RUN APPLICATION
+# =====================================
+
+def close_application():
+
+    connection.close()
+    root.destroy()
+
+
+root.protocol("WM_DELETE_WINDOW", close_application)
+
+root.mainloop()
